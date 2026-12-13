@@ -269,8 +269,8 @@ function renderList() {
   const rank = x => { const i = ORDER.indexOf(x); return i < 0 ? 99 : i; };
   const g = {};
   L.forEach(m => (g[m.league] = g[m.league] || []).push(m));
-  const top = FILTER === "all" ? [...L].sort((a, b) => b.conf - a.conf).slice(0, 10) : [];
-  $("list").innerHTML = COLS + (top.length ? `<div class="league">Highest confidence<span>top ${top.length}${done(top).length ? ` · ${hits(top, "correct")} of ${done(top).length} right` : ""}</span></div>` +
+  const top = FILTER === "all" ? L.filter(m => m.conf >= 0.7).sort((a, b) => b.conf - a.conf) : [];  // only truly confident picks
+  $("list").innerHTML = COLS + (top.length ? `<div class="league">Highest confidence · 70%+<span>${top.length} match${top.length === 1 ? "" : "es"}${done(top).length ? ` · ${hits(top, "correct")} of ${done(top).length} right` : ""}</span></div>` +
     top.map(m => matchRow(m, true)).join("") + `<div style="height:18px"></div>` : "") + Object.keys(g).sort((a, b) => rank(a) - rank(b)).map(lg => {
     const ms = g[lg].sort((x, y) => ko(x).localeCompare(ko(y))), f = done(ms).length;
     return `<div class="league">${lg}<span>${f ? `${hits(ms, "correct")} of ${f} right` : `${ms.length} match${ms.length === 1 ? "" : "es"}`}</span></div>` +
