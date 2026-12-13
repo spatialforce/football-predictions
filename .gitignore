@@ -1,0 +1,8 @@
+__pycache__/
+data/
+site/
+live_*.json
+server.log
+index_old.html
+predictions_*.csv
+*.bat

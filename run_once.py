@@ -1,0 +1,58 @@
+"""One GitHub Actions run: restore history, update today's predictions and results, publish the page.
+
+Needs env DATA_REPO (private HF dataset with the history), PAGE_REPO (private static HF Space)
+and HF_TOKEN (GitHub secret, added by the owner; never printed).
+"""
+import json, os, shutil, sys
+from datetime import datetime
+from pathlib import Path
+
+import hfsync
+import server
+import bolabet
+
+HERE = server.HERE
+hfsync.pull(HERE)
+(HERE / "data").mkdir(exist_ok=True)
+
+day = server.football_day()
+marker = HERE / "data" / "daily_done.txt"
+first = not marker.exists() or marker.read_text().strip() != day   # first run of the football day: full refresh
+base = server.start_day(day, fetch=first)
+if first:
+    marker.write_text(day)
+
+try:
+    server.BOLA = bolabet.snapshot()
+    print("bolabet odds:", len(server.BOLA), "matches")
+except Exception as ex:
+    print("bolabet error:", repr(ex))
+
+server.refresh(base)
+ms = server.STATE["matches"]
+print(datetime.now().strftime("%H:%M"), "refreshed", len(ms), "matches | line-ups:", sum(1 for x in ms if x.get("lineup")))
+
+# static copy of the page and its data
+out = HERE / "site"
+shutil.rmtree(out, ignore_errors=True)
+(out / "api" / "day").mkdir(parents=True)
+shutil.copy(HERE / "index.html", out / "index.html")
+(out / "api" / "today.json").write_text(json.dumps(server.STATE))
+days = sorted((p.stem[5:] for p in HERE.glob("live_*.json")), key=lambda d: datetime.strptime(d, "%d-%m-%Y"))
+(out / "api" / "days.json").write_text(json.dumps(days))
+for d in days:
+    shutil.copy(HERE / f"live_{d}.json", out / "api" / "day" / f"{d}.json")
+(out / "api" / "lessons.json").write_text(json.dumps(server.lessons()))
+(out / "README.md").write_text("---\ntitle: Predictions\nemoji: ⚽\ncolorFrom: green\ncolorTo: gray\nsdk: static\npinned: false\n---\n")
+
+from huggingface_hub import HfApi, upload_folder
+hfsync.push(HERE)
+upload_folder(folder_path=out, repo_id=os.environ["PAGE_REPO"], repo_type="space", commit_message="update")
+if first and datetime.now().weekday() == 0:  # weekly: drop old commits so the repos stay small
+    api = HfApi()
+    for rid, kind in [(os.environ["PAGE_REPO"], "space"), (os.environ["DATA_REPO"], "dataset")]:
+        try:
+            api.super_squash_history(repo_id=rid, repo_type=kind)
+        except Exception as ex:
+            print("squash failed:", rid, repr(ex))
+print("published")

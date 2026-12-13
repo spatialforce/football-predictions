@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Predictions</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink: #1b1b1b; --mute: #74726d; --faint: #a9a6a0; --line: #e7e5e0; --soft: #f6f5f2;
+          --home: #1e9e3e; --draw: #a0a0a0; --away: #1f5fd6; --bad: #c8312b; --win: #1e9e3e; --lose: #d23b33; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 15px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1600px; margin: 0 auto; padding: 28px 40px 80px; }
+  button, select, input { font: inherit; color: inherit; }
+
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; margin: 0; }
+  .meta { color: var(--mute); font-size: 13px; }
+  .meta select { border: 0; border-bottom: 1px solid var(--line); background: none; padding: 2px 0; margin-right: 10px; cursor: pointer; }
+
+  .summary { display: flex; gap: 44px; flex-wrap: wrap; margin: 26px 0 8px; }
+  .summary div b { display: block; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
+  .summary div span { color: var(--mute); font-size: 12.5px; }
+  .summary .vs b { color: var(--mute); font-weight: 400; }
+
+  nav { display: flex; gap: 26px; border-bottom: 1px solid var(--line); margin: 26px 0 0; }
+  nav button { background: none; border: 0; padding: 10px 0; margin-bottom: -1px; cursor: pointer; color: var(--mute); border-bottom: 2px solid transparent; }
+  nav button.on { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+
+  .filters { display: flex; gap: 6px; margin: 18px 0 4px; flex-wrap: wrap; }
+  .filters button { background: none; border: 1px solid var(--line); padding: 3px 11px; cursor: pointer; color: var(--mute); font-size: 13px; }
+  .filters button.on { border-color: var(--ink); color: var(--ink); }
+
+  h2 { font-size: 15px; font-weight: 650; margin: 34px 0 4px; }
+  .note { color: var(--mute); font-size: 13px; margin: 0 0 12px; max-width: 680px; }
+  .league { display: flex; justify-content: space-between; margin: 30px 0 0; padding-bottom: 6px; border-bottom: 1px solid var(--ink);
+            font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; }
+  .league span { color: var(--mute); font-weight: 400; letter-spacing: 0; text-transform: none; }
+
+  .m, .cols { display: grid; grid-template-columns: 80px minmax(0, 1fr) 260px 190px 180px 80px 28px; gap: 22px; align-items: center; }
+  .cols { padding: 14px 4px 0; font-size: 11.5px; color: var(--faint); }
+  .m {
+       padding: 11px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .m:hover { background: var(--soft); }
+  .when { font-size: 13px; color: var(--mute); }
+  .when .sc { display: block; font-size: 15px; color: var(--ink); font-weight: 600; }
+  .when .lv { display: block; color: var(--win); font-weight: 700; font-size: 12px; letter-spacing: 0.02em; }
+  .when.live .sc { color: var(--win); }
+  .w { background: var(--win); } .l { background: var(--lose); }
+  .pcts .pw { color: var(--win); } .pcts .pl { color: var(--lose); }
+  .teams { min-width: 0; }
+  .teams .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .teams .sub { color: var(--faint); font-size: 12px; margin-top: 1px; }
+  .tag { display: inline-block; font-size: 11px; color: var(--mute); border: 1px solid var(--line); padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
+  .tag.draw { color: #555; border-color: #c9c9c9; }
+  .bar { display: flex; height: 6px; background: var(--soft); }
+  .bar i { display: block; }
+  .h { background: var(--home); } .d { background: var(--draw); } .a { background: var(--away); }
+  .pcts { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--mute); margin-top: 4px; }
+  .pick { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pick small { display: block; font-weight: 400; color: var(--mute); font-size: 12px; }
+  .dc { font-size: 13px; color: var(--mute); }
+  .ok { color: var(--home); } .bad { color: var(--bad); }
+  .mark { font-size: 17px; font-weight: 700; text-align: center; }
+
+  .detail { display: none; padding: 14px 4px 18px 96px; border-bottom: 1px solid var(--line); background: var(--soft); font-size: 13px; }
+  .detail.open { display: block; }
+  .detail dl { display: grid; grid-template-columns: 170px 1fr; gap: 5px 16px; margin: 0; }
+  .detail dt { color: var(--mute); }
+  .detail dd { margin: 0; }
+  .detail ul { margin: 0; padding-left: 16px; }
+
+  .empty { color: var(--mute); padding: 18px 0; border-bottom: 1px solid var(--line); }
+  .controls { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--mute); margin: 6px 0 14px; }
+  .controls select, .controls input[type=number] { border: 1px solid var(--line); background: #fff; padding: 3px 6px; color: var(--ink); }
+  .figs { display: flex; gap: 40px; flex-wrap: wrap; margin: 4px 0 16px; }
+  .figs div b { display: block; font-size: 20px; font-weight: 600; }
+  .figs div span { font-size: 12px; color: var(--mute); }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 500; color: var(--mute); font-size: 12px; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--ink); }
+  td { padding: 9px 8px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td .sub { color: var(--faint); font-size: 12px; }
+  tr.off td { color: var(--faint); }
+  td.num, th.num { text-align: right; }
+  .record { color: var(--mute); font-size: 13px; margin-top: 10px; }
+
+  .bk { font-size: 13px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 860px) {
+    .m, .cols { grid-template-columns: 56px 1fr 100px 26px; }
+    .m .bars, .m .dc, .m .bk, .cols .x { display: none; }
+    .detail { padding-left: 12px; }
+    .detail dl { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Predictions</h1>
+    <div class="meta"><select id="day" onchange="pickDay(this.value)"></select><span id="updated"></span></div>
+  </header>
+
+  <div class="summary" id="summary"></div>
+
+  <nav>
+    <button class="on" data-tab="matches" onclick="tab('matches')">Matches</button>
+    <button data-tab="bets" onclick="tab('bets')">Bets</button>
+    <button data-tab="record" onclick="tab('record')">Record</button>
+  </nav>
+
+  <section id="matches">
+    <div class="filters" id="filters"></div>
+    <div id="list"></div>
+  </section>
+
+  <section id="bets" hidden>
+    <h2>Accumulator</h2>
+    <p class="note">Win-or-draw legs only. The safest legs are ticked; tick or untick any match. Odds marked * are our fair odds where Bolabet has no price yet.</p>
+    <div class="controls">
+      <label>Legs <select id="accN" onchange="accReset()"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+      <label>Each leg <select id="accMin" onchange="accReset()"><option value="0.75">75%+</option><option value="0.8" selected>80%+</option><option value="0.85">85%+</option><option value="0.9">90%+</option></select></label>
+      <label>Stake $ <input id="accStake" type="number" min="0.1" step="0.5" style="width:70px" onchange="renderAcc()"></label>
+      <label><input id="accLive" type="checkbox" onchange="accReset()"> include started matches</label>
+    </div>
+    <div id="acc"></div>
+    <div class="record" id="accrec"></div>
+
+    <h2>Strategy bets</h2>
+    <p class="note">Value: Bolabet pays 5%+ above fair odds (full stake). Disagree: our pick is not the bookmakers' favourite and Bolabet pays at least fair odds (half stake). Bets lock at kickoff.</p>
+    <div class="controls">
+      <label>Bank $ <input id="bank" type="number" min="1" step="1" style="width:80px" onchange="saveStrat()"></label>
+      <label>Staking <select id="mode" onchange="saveStrat()"><option value="flat">Flat 2% of bank</option><option value="kelly">Quarter Kelly, max 3%</option></select></label>
+    </div>
+    <div id="strat"></div>
+    <div class="record" id="stratrec"></div>
+  </section>
+
+  <section id="record" hidden>
+    <div id="lessons"></div>
+  </section>
+</main>
+
+<script>
+// on the laptop the live server answers /api...; on the published page the same data are plain files
+const STATIC = !location.port;
+function api(path) {
+  if (!STATIC) return fetch(path);
+  const f = path.startsWith("/api/days") ? "api/days.json" : path.startsWith("/api/lessons") ? "api/lessons.json"
+          : path.startsWith("/api?date=") ? `api/day/${path.split("=")[1]}.json` : "api/today.json";
+  return fetch(`${f}?t=${Date.now()}`);
+}
+let VIEW = null, M = [], LESSONS = null, FILTER = "all", TAB = "matches", OPEN = new Set();
+const $ = id => document.getElementById(id);
+const pc = v => Math.round(v * 100) + "%";
+const t = iso => iso ? new Date(iso).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) : "";
+const nm = (m, k) => k === "H" ? m.home : k === "A" ? m.away : "Draw";
+const dcCode = m => ({HD: "1X", DA: "X2", HA: "12"})[m.dc];
+const dcName = m => m.dc === "HD" ? `${m.home} or draw` : `${m.away} or draw`;
+const BET = {H: "1", D: "X", A: "2", HD: "1X", DA: "X2", HA: "12"};
+const betName = (m, k) => ({H: m.home + " win", D: "Draw", A: m.away + " win", HD: m.home + " or draw", DA: m.away + " or draw"})[k];
+const tick = ok => ok ? `<span class="ok">✓</span>` : `<span class="bad">✗</span>`;
+const ko = m => m.kickoff || ("9999" + m.uk_time);
+const done = L => L.filter(m => m.status === "finished");
+const hits = (L, k) => done(L).filter(m => m[k]).length;
+const luck = v => v == null ? "–" : v > 0.25 ? "lucky" : v < -0.25 ? "unlucky" : "about even";
+const nowUK = () => new Date().toLocaleTimeString("en-GB", {timeZone: "Europe/London", hour: "2-digit", minute: "2-digit"});
+// not started = still scheduled and kickoff time not yet reached (leagues without a live feed never leave "scheduled")
+const notStarted = m => m.status === "scheduled" && (m.kickoff ? new Date(m.kickoff) > new Date() : (VIEW ? false : m.uk_time > nowUK()));
+const esc = s => String(s).replace(/"/g, "&quot;");
+
+function tab(name) {
+  TAB = name;
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== name);
+}
+
+// ---------- day picker ----------
+async function days() {
+  const d = await (await api("/api/days")).json();
+  $("day").innerHTML = `<option value="">Today</option>` + d.reverse().map(x => `<option value="${x}">${x.replace(/-/g, "/")}</option>`).join("");
+  if (VIEW) $("day").value = VIEW;
+}
+function pickDay(v) { VIEW = v || null; ACC_SEL = null; OPEN.clear(); load(); }
+
+// ---------- summary ----------
+function summary() {
+  const f = done(M), n = f.length;
+  const hi = f.filter(m => m.conf >= 0.7);
+  const cell = (b, s, cls = "") => `<div class="${cls}"><b>${b}</b><span>${s}</span></div>`;
+  $("summary").innerHTML = n ? [
+    cell(`${hits(M, "correct")}/${n}`, "our picks right"),
+    cell(`${hits(M, "book_correct")}/${n}`, "bookmakers' picks right", "vs"),
+    cell(hi.length ? `${hits(hi, "correct")}/${hi.length}` : "–", "picks 70%+ sure"),
+    cell(`${hits(M, "dc_correct")}/${n}`, "win or draw right"),
+  ].join("") : cell(M.length, "matches today") + cell(M.filter(m => m.lineup).length, "with line-ups");
+}
+
+// ---------- match list ----------
+const FILTERS = {all: "All", live: "Live", upcoming: "Not started", finished: "Finished", confident: "70%+ sure", draws: "Draw alerts"};
+const KEEP = {all: () => true, live: m => m.status === "live", upcoming: notStarted,
+              finished: m => m.status === "finished", confident: m => m.conf >= 0.7, draws: m => m.draw_alert};
+function setFilter(k) { FILTER = k; renderList(); }
+
+function when(m) {
+  if (m.status === "postponed") return "Postponed";
+  if (m.status === "live") return `<span class="sc">${m.score ? m.score[0] + "–" + m.score[1] : ""}</span><span class="lv">LIVE ${m.clock || ""}</span>`;
+  if (m.score) return `<span class="sc">${m.score[0]}–${m.score[1]}</span>FT`;
+  if (m.status === "scheduled" && !notStarted(m)) return `${t(m.kickoff) || m.uk_time}<span class="lv" style="display:block;color:var(--faint);font-weight:400">no feed yet</span>`;
+  return t(m.kickoff) || m.uk_time;
+}
+
+function detail(m) {
+  const w = m.why || {}, rows = [];
+  const add = (k, v) => v && rows.push(`<dt>${k}</dt><dd>${v}</dd>`);
+  if (m.review) add("After the match", `${m.review.text} <span style="color:var(--mute)">(${m.review.stats})</span>`);
+  add("Bookmakers", `${m.home} ${pc(m.book[0])} · draw ${pc(m.book[1])} · ${m.away} ${pc(m.book[2])}`);
+  if (m.bola) add("Bolabet odds", `1 ${m.bola.H} · X ${m.bola.D} · 2 ${m.bola.A} · 1X ${m.bola.HD ?? "–"} · X2 ${m.bola.DA ?? "–"}`);
+  if (m.fair) add("Fair odds", `1 ${(1 / m.fair[0]).toFixed(2)} · X ${(1 / m.fair[1]).toFixed(2)} · 2 ${(1 / m.fair[2]).toFixed(2)}`);
+  if (m.value) add("Value bet", `${BET[m.value.bet]} ${betName(m, m.value.bet)} at ${m.value.odds} (+${Math.round(m.value.ev * 100)}%)`);
+  if (m.p_fresh) add("Model, earlier odds", `${pc(m.p_base[0])} · ${pc(m.p_base[1])} · ${pc(m.p_base[2])} → now ${pc(m.p_fresh[0])} · ${pc(m.p_fresh[1])} · ${pc(m.p_fresh[2])}`);
+  add("Form, last 6", `${m.home} ${w.h_pts ?? "–"} pts/game (${luck(w.h_luck)}) · ${m.away} ${w.a_pts ?? "–"} pts/game (${luck(w.a_luck)})`);
+  if (w.elo_diff != null) add("Strength gap", `${w.elo_diff > 0 ? "+" : ""}${w.elo_diff} Elo for ${m.home}`);
+  if (m.lineup) {
+    const r = m.lineup.reasons && m.lineup.reasons.length ? m.lineup.reasons : ["Nothing unusual in either line-up"];
+    add("Line-ups", `${m.lineup.home_shape ? `${m.lineup.home_shape} v ${m.lineup.away_shape} · ` : ""}${m.lineup.applied ? "prediction updated" : "prediction unchanged"}<ul>${r.map(x => `<li>${x}</li>`).join("")}</ul>`);
+  } else if (m.no_feed && m.status !== "finished") add("Line-ups", "No live feed for this league");
+  return `<dl>${rows.join("")}</dl>`;
+}
+
+function matchRow(m, showLeague) {
+  const p = m.p, open = OPEN.has(m.key);
+  // bars from the side of our pick (or the likelier side when we pick the draw): win / draw / lose
+  const side = m.pick === "D" ? (p[0] >= p[2] ? "H" : "A") : m.pick;
+  const win = side === "H" ? p[0] : p[2], lose = side === "H" ? p[2] : p[0];
+  const tags = (m.lineup ? `<span class="tag">XI</span>` : "") + (m.draw_alert ? `<span class="tag draw">draw ${pc(p[1])}</span>` : "");
+  return `<div class="m" data-k="${esc(m.key)}" onclick="toggle(this)">
+      <div class="when${m.status === "live" ? " live" : ""}">${when(m)}</div>
+      <div class="teams"><div class="t">${m.home} <span style="color:var(--faint)">v</span> ${m.away}${tags}</div>${showLeague ? `<div class="sub">${m.league}</div>` : ""}</div>
+      <div class="bars" title="${esc(nm(m, side))}: win ${pc(win)}, draw ${pc(p[1])}, lose ${pc(lose)}"><div class="bar"><i class="w" style="width:${win * 100}%"></i><i class="d" style="width:${p[1] * 100}%"></i><i class="l" style="width:${lose * 100}%"></i></div>
+        <div class="pcts"><span class="pw">Win ${pc(win)}</span><span>Draw ${pc(p[1])}</span><span class="pl">Lose ${pc(lose)}</span></div></div>
+      <div class="pick">${nm(m, m.pick)}<small>${pc(m.conf)} sure</small></div>
+      <div class="bk">${nm(m, m.book_pick)} ${m.status === "finished" ? tick(m.book_correct) : ""}</div>
+      <div class="dc" title="${esc(dcName(m))} · ${pc(m.dc_conf)}">${dcCode(m)}${m.status === "finished" ? " " + tick(m.dc_correct) : ""}</div>
+      <div class="mark">${m.status === "finished" ? tick(m.correct) : ""}</div>
+    </div><div class="detail${open ? " open" : ""}">${detail(m)}</div>`;
+}
+function toggle(el) {
+  const k = el.dataset.k, d = el.nextElementSibling;
+  d.classList.toggle("open") ? OPEN.add(k) : OPEN.delete(k);
+}
+
+function renderList() {
+  $("filters").innerHTML = Object.entries(FILTERS).map(([k, v]) => {
+    const n = M.filter(KEEP[k]).length;
+    return (k === "all" || n) ? `<button class="${FILTER === k ? "on" : ""}" onclick="setFilter('${k}')">${v}${k === "all" ? "" : " " + n}</button>` : "";
+  }).join("");
+  const L = M.filter(KEEP[FILTER]);
+  const COLS = `<div class="cols"><span>Time</span><span>Match</span><span class="x">Win · Draw · Lose (our pick)</span><span>Our pick</span><span class="x">Bookmakers</span><span class="x">Win/draw</span><span></span></div>`;
+  if (!L.length) { $("list").innerHTML = `<div class="empty">Nothing here.</div>`; return; }
+  if (FILTER === "confident" || FILTER === "draws") {  // one list, most confident first
+    const s = [...L].sort((a, b) => FILTER === "draws" ? b.p[1] - a.p[1] : b.conf - a.conf);
+    $("list").innerHTML = COLS + s.map(m => matchRow(m, true)).join("");
+    return;
+  }
+  const ORDER = ["Premier League", "La Liga", "Bundesliga", "Serie A", "Ligue 1", "Championship", "Eredivisie", "Portugal",
+                 "Scottish Prem", "Belgium", "Turkey", "Greece", "2. Bundesliga", "La Liga 2", "Serie B", "Ligue 2",
+                 "League One", "League Two", "Scottish Champ", "Scottish L1", "Scottish L2"];
+  const rank = x => { const i = ORDER.indexOf(x); return i < 0 ? 99 : i; };
+  const g = {};
+  L.forEach(m => (g[m.league] = g[m.league] || []).push(m));
+  const top = FILTER === "all" ? [...L].sort((a, b) => b.conf - a.conf).slice(0, 10) : [];
+  $("list").innerHTML = COLS + (top.length ? `<div class="league">Highest confidence<span>top ${top.length}${done(top).length ? ` · ${hits(top, "correct")} of ${done(top).length} right` : ""}</span></div>` +
+    top.map(m => matchRow(m, true)).join("") + `<div style="height:18px"></div>` : "") + Object.keys(g).sort((a, b) => rank(a) - rank(b)).map(lg => {
+    const ms = g[lg].sort((x, y) => ko(x).localeCompare(ko(y))), f = done(ms).length;
+    return `<div class="league">${lg}<span>${f ? `${hits(ms, "correct")} of ${f} right` : `${ms.length} match${ms.length === 1 ? "" : "es"}`}</span></div>` +
+           ms.map(m => matchRow(m, false)).join("");
+  }).join("");
+}
+
+// ---------- strategy bets ----------
+const ST = JSON.parse(localStorage.getItem("strat") || '{"bank":100,"mode":"flat"}');
+$("bank").value = ST.bank; $("mode").value = ST.mode;
+function saveStrat() {
+  ST.bank = Math.max(1, +$("bank").value || 100); ST.mode = $("mode").value;
+  localStorage.setItem("strat", JSON.stringify(ST)); renderStrat();
+}
+function stake(s) {
+  if (ST.mode === "kelly") {
+    const b = s.odds - 1, p = s.prob, k = Math.max(0, (b * p - (1 - p)) / b) / 4;
+    return ST.bank * Math.min(k * s.size, 0.03);
+  }
+  return ST.bank * 0.02 * s.size;
+}
+function renderStrat() {
+  const bets = M.filter(m => m.strat).sort((a, b) => ko(a).localeCompare(ko(b)));
+  $("strat").innerHTML = bets.length ? `<table><tr><th style="width:110px">Result</th><th>Match</th><th>Bet</th><th class="num">Odds</th><th class="num">Stake</th></tr>` +
+    bets.map(m => {
+      const s = m.strat, st = stake(s), settled = "won" in s;
+      const res = settled ? (s.won ? `<span class="ok">+$${(st * (s.odds - 1)).toFixed(2)}</span>` : `<span class="bad">−$${st.toFixed(2)}</span>`)
+                          : m.status === "live" ? `<span style="color:var(--win);font-weight:700">LIVE ${m.clock || ""}</span>` : (t(m.kickoff) || m.uk_time);
+      return `<tr><td>${res}</td><td>${m.home} v ${m.away}<div class="sub">${m.league}</div></td>
+        <td>${BET[s.bet]} · ${betName(m, s.bet)}<div class="sub">${s.tier === "value" ? "Value" : "Disagree, half stake"}</div></td>
+        <td class="num">${s.odds}<div class="sub">fair ${(1 / s.prob).toFixed(2)}</div></td><td class="num">$${st.toFixed(2)}</td></tr>`;
+    }).join("") + `</table>`
+    : `<div class="empty">No bet meets the rules ${VIEW ? "on this day" : "yet"}. Fair odds appear about 4 hours before kickoff.</div>`;
+  let rec = "";
+  if (LESSONS && LESSONS.strategy) {
+    const unit = ST.bank * 0.02;
+    const parts = Object.entries(LESSONS.strategy).filter(([, v]) => v.bets).map(([k, v]) =>
+      `${k === "value" ? "Value" : "Disagree"} ${v.won}/${v.bets} won, ${v.units >= 0 ? "+" : "−"}$${Math.abs(v.units * unit).toFixed(2)}`);
+    rec = parts.length ? `All days at flat 2%: ${parts.join(" · ")}` : "";
+  }
+  $("stratrec").textContent = rec;
+}
+
+// ---------- accumulator ----------
+let ACC_SEL = null, ACC_DAYS = {}, DATE = "";
+const legOdds = m => (m.bola && m.bola[m.dc]) ? [m.bola[m.dc], true] : [+(1 / m.dc_conf).toFixed(2), false];
+const f2 = v => (+v).toFixed(2);
+function accReset() { ACC_SEL = null; renderAcc(); }
+function accPool(L, startedToo) {
+  const min = +$("accMin").value;
+  return L.filter(m => m.dc && m.dc !== "HA" && m.dc_conf >= min && m.status !== "postponed" && (startedToo || notStarted(m)))
+          .sort((a, b) => b.dc_conf - a.dc_conf);
+}
+const accAuto = () => accPool(M, $("accLive").checked || VIEW).slice(0, +$("accN").value);
+function accTog(k) {
+  if (!ACC_SEL) ACC_SEL = new Set(accAuto().map(m => m.key));
+  ACC_SEL.has(k) ? ACC_SEL.delete(k) : ACC_SEL.add(k);
+  renderAcc();
+}
+function ticket(legs) {
+  return {prob: legs.reduce((a, m) => a * m.dc_conf, 1), odds: legs.reduce((a, m) => a * legOdds(m)[0], 1),
+          lost: legs.some(m => m.status === "finished" && !m.dc_correct),
+          won: legs.length > 0 && legs.every(m => m.status === "finished" && m.dc_correct),
+          real: legs.every(m => legOdds(m)[1])};
+}
+function renderAcc() {
+  if (!$("accStake").value) $("accStake").value = (ST.bank * 0.02).toFixed(2);
+  const stakeV = +$("accStake").value || 1, pool = accPool(M, $("accLive").checked || VIEW);
+  const sel = ACC_SEL || new Set(accAuto().map(m => m.key));
+  const legs = pool.filter(m => sel.has(m.key)), T = ticket(legs);
+  if (!pool.length) {
+    $("acc").innerHTML = `<div class="empty">No win-or-draw pick reaches ${$("accMin").selectedOptions[0].text}${VIEW ? " on this day" : " among matches not yet started"}.</div>`;
+  } else {
+    const fig = (b, s) => `<div><b>${b}</b><span>${s}</span></div>`;
+    const status = !legs.length ? "" : T.lost ? `<span class="bad">Lost</span>` : T.won ? `<span class="ok">Won +$${(stakeV * (T.odds - 1)).toFixed(2)}</span>` : "Running";
+    $("acc").innerHTML = `<div class="figs">
+        ${fig(legs.length ? pc(T.prob) : "–", "chance all legs win")}
+        ${fig(legs.length ? T.odds.toFixed(2) + (T.real ? "" : "*") : "–", "total odds")}
+        ${fig(legs.length ? "$" + (stakeV * T.odds).toFixed(2) : "–", `returns on $${stakeV.toFixed(2)}`)}
+        ${status ? fig(status, "ticket") : ""}
+      </div>
+      <table><tr><th style="width:30px"></th><th style="width:90px"></th><th>Match</th><th>Leg</th><th class="num">Sure</th><th class="num">Odds</th></tr>` +
+      pool.slice(0, 20).map(m => {
+        const [o, real] = legOdds(m), on = sel.has(m.key);
+        const res = m.status === "finished" ? `${m.score[0]}–${m.score[1]} ${tick(m.dc_correct)}`
+                  : m.status === "live" ? `<span style="color:var(--win);font-weight:700">LIVE ${m.clock || ""}</span>` : (t(m.kickoff) || m.uk_time);
+        return `<tr class="${on ? "" : "off"}"><td><input type="checkbox" ${on ? "checked" : ""} data-k="${esc(m.key)}" onclick="accTog(this.dataset.k)"></td>
+          <td>${res}</td><td>${m.home} v ${m.away}<div class="sub">${m.league}</div></td>
+          <td>${dcCode(m)} · ${dcName(m)}</td><td class="num">${pc(m.dc_conf)}</td><td class="num">${f2(o)}${real ? "" : "*"}</td></tr>`;
+      }).join("") + `</table>`;
+  }
+  accRecord();
+}
+async function accRecord() {
+  try {
+    const ds = await (await api("/api/days")).json(), today = DATE.replace(/\//g, "-");
+    for (const d of ds) if (!ACC_DAYS[d] || !ACC_DAYS[d].final) {
+      const L = (await (await api(`/api?date=${d}`)).json()).matches || [];
+      ACC_DAYS[d] = {L, final: d !== today && L.every(m => m.status === "finished" || m.status === "postponed")};
+    }
+    const N = +$("accN").value, min = +$("accMin").value;
+    let n = 0, w = 0, pl = 0;
+    for (const d of ds) {
+      const legs = ACC_DAYS[d].L.filter(m => m.dc && m.dc !== "HA" && m.dc_conf >= min && m.status === "finished")
+                                .sort((a, b) => b.dc_conf - a.dc_conf).slice(0, N);
+      if (legs.length < N) continue;
+      const T = ticket(legs); n++; if (T.won) w++; pl += T.won ? T.odds - 1 : -1;
+    }
+    $("accrec").textContent = n ? `This rule on every saved day: ${w} of ${n} tickets won, ${pl >= 0 ? "+" : "−"}$${Math.abs(pl).toFixed(2)} at $1 a ticket.` : "";
+  } catch (e) { $("accrec").textContent = ""; }
+}
+
+// ---------- record ----------
+function renderLessons() {
+  const L = LESSONS;
+  if (!L || !L.matches) { $("lessons").innerHTML = `<div class="empty">No finished matches yet.</div>`; return; }
+  const V = {deserved: "Right, and deserved", lucky: "Right, but lucky", even: "Even game", unlucky: "Wrong, but we picked the better side",
+             outplayed: "Wrong, the other side was better", "red card": "Wrong, a red card changed it"};
+  const wc = Object.values(L.wrong_confident).reduce((a, b) => a + b, 0), out = L.wrong_confident.outplayed || 0;
+  const lesson = !wc ? "No pick 60%+ sure has gone wrong yet."
+    : out / wc > 0.5 ? `Most confident picks that went wrong were outplayed (${out} of ${wc}). The model may be misjudging those teams.`
+    : `Of ${wc} confident picks that went wrong, ${wc - out} were bad luck or even games, not misjudged teams.`;
+  $("lessons").innerHTML = `
+    <h2>By confidence</h2><p class="note">${L.matches} finished matches across all days.</p>
+    <table><tr><th>Confidence</th><th class="num">Matches</th><th class="num">Our picks right</th><th class="num">Bookmakers right</th></tr>
+      ${L.tiers.filter(x => x.n).map(x => `<tr><td>${x.tier}</td><td class="num">${x.n}</td><td class="num">${x.right} · ${pc(x.right / x.n)}</td><td class="num">${x.book_right} · ${pc(x.book_right / x.n)}</td></tr>`).join("")}</table>
+    <h2>Why picks went right or wrong</h2><p class="note">${lesson}</p>
+    <table><tr><th>Verdict, from shots and chances</th><th class="num">Matches</th></tr>
+      ${Object.entries(L.verdicts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<tr><td>${V[k] || k}</td><td class="num">${n}</td></tr>`).join("")}</table>
+    <h2>By league</h2>
+    <table><tr><th>League</th><th class="num">Matches</th><th class="num">Right</th></tr>
+      ${L.leagues.map(x => `<tr><td>${x.league}</td><td class="num">${x.n}</td><td class="num">${x.right} · ${pc(x.right / x.n)}</td></tr>`).join("")}</table>
+    <p class="record">Finished matches are added to the training data every morning and the model is retrained.</p>`;
+}
+
+// ---------- load ----------
+async function load() {
+  const s = await (await api(VIEW ? `/api?date=${VIEW}` : "/api")).json();
+  M = s.matches || []; DATE = s.date || "";
+  $("updated").textContent = s.updated ? `updated ${new Date(s.updated).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}` : "";
+  summary(); renderList(); renderStrat(); renderAcc();
+}
+async function loadLessons() {
+  LESSONS = await (await api("/api/lessons")).json();
+  renderLessons(); renderStrat();
+}
+days(); load(); loadLessons();
+setInterval(() => { if (!VIEW) load(); loadLessons(); }, 60000);
+setInterval(days, 600000);
+</script>
+</body>
+</html>
