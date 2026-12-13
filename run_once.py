@@ -18,6 +18,14 @@ if len(list((HERE / "data").glob("*_2122.csv"))) < 15:  # history not uploaded y
     print("history not found in", os.environ.get("DATA_REPO"), "- skipping this run")
     sys.exit(0)
 
+# line-up history missing from the dataset (slow first upload): rebuild it from ESPN, then save it
+import espn_fetch
+missing = [lg for lg in espn_fetch.LEAGUES if not (HERE / "data" / "espn" / f"{lg}.jsonl").exists()]
+if missing:
+    print("rebuilding line-up history for", missing)
+    espn_fetch.run([2025, 2026])
+    hfsync.push(HERE)
+
 day = server.football_day()
 marker = HERE / "data" / "daily_done.txt"
 first = not marker.exists() or marker.read_text().strip() != day   # first run of the football day: full refresh

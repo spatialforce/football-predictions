@@ -12,7 +12,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 50
     env:
       TZ: Africa/Harare          # the football day rolls over at 06:00 Zimbabwe time
       DATA_REPO: Ecocash/predictions-data
