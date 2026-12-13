@@ -508,6 +508,7 @@ def score_row(row):
         if v:
             v["won"] = row["result"] in v["bet"]
             v["profit"] = round(v["odds"] - 1, 2) if v["won"] else -1.0
+            v["profit_tax"] = round((v["odds"] - 1) * (1 - TAX), 3) if v["won"] else -1.0
 
 
 def backfill():
@@ -613,6 +614,7 @@ def loop(base):
 
 
 # Go/no-go rule for real money, fixed on 13 Dec 2026 before any results were seen.
+TAX = 0.25  # Zimbabwe withholding on betting winnings from 1 Jan 2026 (taken as net winnings: the kinder reading)
 GATE = {"min_bets": 150, "min_days": 21, "min_clv": 0.01, "min_t": 2.0, "min_roi": -0.05}
 
 
@@ -622,6 +624,7 @@ def finder(ms):
     c = [v["clv"] for v in vb if "clv" in v]
     n = len(vb)
     profit = round(sum(v["profit"] for v in vb), 2)
+    ptax = round(sum(v.get("profit_tax", -1.0 if not v["won"] else (v["odds"] - 1) * (1 - TAX)) for v in vb), 2)
     mean = sum(c) / len(c) if c else 0.0
     sd = (sum((x - mean) ** 2 for x in c) / (len(c) - 1)) ** 0.5 if len(c) > 1 else 0.0
     tval = mean / (sd / len(c) ** 0.5) if sd else 0.0
@@ -630,8 +633,10 @@ def finder(ms):
     ndays = (datetime.now() - datetime.strptime(first, "%d-%m-%Y")).days + 1 if first else 0
     g = GATE
     checks = {"bets": n >= g["min_bets"], "days": ndays >= g["min_days"],
-              "clv": mean >= g["min_clv"] and tval >= g["min_t"], "roi": n > 0 and profit / n >= g["min_roi"]}
+              "clv": mean >= g["min_clv"] and tval >= g["min_t"], "roi": n > 0 and profit / n >= g["min_roi"],
+              "after_tax": n > 0 and ptax > 0}
     return {"bets": n, "won": sum(v["won"] for v in vb), "profit": profit, "roi": round(profit / n, 4) if n else None,
+            "profit_tax": ptax, "roi_tax": round(ptax / n, 4) if n else None,
             "avg_odds": round(sum(v["odds"] for v in vb) / n, 2) if n else None,
             "clv": round(mean, 4), "clv_t": round(tval, 2), "clv_n": len(c), "days": ndays, "since": first,
             "gate": g, "checks": checks, "ready": all(checks.values())}

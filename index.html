@@ -343,7 +343,7 @@ function renderFinder() {
     ` · closing edge ${pct(F.clv)} (t ${F.clv_t}, ${F.clv_n} bets)<br>` +
     `<b>${F.ready ? "READY: small real stakes can start" : "Not ready yet"}</b> — ` +
     `${mark(c.bets)} ${F.bets}/${g.min_bets} bets · ${mark(c.days)} day ${F.days}/${g.min_days} · ` +
-    `${mark(c.clv)} closing edge ${pct(g.min_clv)}+ with t ${g.min_t}+ · ${mark(c.roi)} loss no worse than ${pct(g.min_roi)} per bet`;
+    `${mark(c.clv)} closing edge ${pct(g.min_clv)}+ with t ${g.min_t}+ · ${mark(c.roi)} loss no worse than ${pct(g.min_roi)} per bet · ${mark(c.after_tax)} profit after 25% winnings tax (${F.bets ? pct(F.roi_tax) : "–"} per bet)`;
 }
 
 // ---------- accumulator ----------
