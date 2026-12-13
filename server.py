@@ -52,7 +52,7 @@ LIVE = None     # line-up model, rebuilt every day from all finished matches
 ENGINE = None   # main model, kept to re-predict with fresh odds
 GATE = {}       # result of the held-out test: line-ups change predictions only if they helped
 BOLA = []       # latest Bolabet snapshot
-VALUE_EDGE = 0.05
+VALUE_EDGE = 0.03
 
 
 def bola_loop():
@@ -439,6 +439,7 @@ def refresh(base):
         if row["locked"] and old.get("locked"):
             row["bola"], row["value"], row["dk"] = old.get("bola"), old.get("value"), old.get("dk")
             row["fair"], row["strat"] = old.get("fair"), old.get("strat")
+            row["vb"] = old.get("vb")
         else:
             if not row.get("dk") and old.get("dk"):
                 row["dk"] = old["dk"]
@@ -454,6 +455,16 @@ def refresh(base):
                 row["value"] = value_bet(fairp, row["bola"])
             else:
                 row["value"] = None
+            # value finder: a bet is kept from the moment it first appears (that is when it would be placed);
+            # its DraftKings price is updated until kickoff, so the last one is the closing price
+            vb = old.get("vb")
+            if row["value"] and not vb:
+                vb = dict(row["value"], seen=datetime.now().strftime("%H:%M"))
+            if vb and row.get("dk") and not row["locked"]:
+                cp = sum(row["dk"]["p"]["HDA".index(c)] for c in vb["bet"])
+                vb["close_p"] = round(cp, 4)
+                vb["clv"] = round(vb["odds"] * cp - 1, 4)
+            row["vb"] = vb
             # strategy bet: value (full stake) or a disagreement with the bookmakers at a fair-or-better price (half stake)
             row["strat"] = None
             if row["value"]:
@@ -492,7 +503,7 @@ def score_row(row):
     row["dc_correct"] = row["result"] in row["dc"]
     if row.get("draw_alert"):
         row["draw_hit"] = row["result"] == "D"
-    for key in ("value", "strat"):
+    for key in ("value", "strat", "vb"):
         v = row.get(key)
         if v:
             v["won"] = row["result"] in v["bet"]
@@ -601,6 +612,31 @@ def loop(base):
         time.sleep(60)
 
 
+# Go/no-go rule for real money, fixed on 13 Dec 2026 before any results were seen.
+GATE = {"min_bets": 150, "min_days": 21, "min_clv": 0.01, "min_t": 2.0, "min_roi": -0.05}
+
+
+def finder(ms):
+    """Value-finder record: every 3%+ bet when first seen, its result, and its edge over the DraftKings closing price."""
+    vb = [m["vb"] for m in ms if m.get("vb") and "won" in m["vb"]]
+    c = [v["clv"] for v in vb if "clv" in v]
+    n = len(vb)
+    profit = round(sum(v["profit"] for v in vb), 2)
+    mean = sum(c) / len(c) if c else 0.0
+    sd = (sum((x - mean) ** 2 for x in c) / (len(c) - 1)) ** 0.5 if len(c) > 1 else 0.0
+    tval = mean / (sd / len(c) ** 0.5) if sd else 0.0
+    first = min((f.stem[5:] for f in HERE.glob("live_*.json") if '"vb": {' in f.read_text()),
+                key=lambda d: datetime.strptime(d, "%d-%m-%Y"), default=None)
+    ndays = (datetime.now() - datetime.strptime(first, "%d-%m-%Y")).days + 1 if first else 0
+    g = GATE
+    checks = {"bets": n >= g["min_bets"], "days": ndays >= g["min_days"],
+              "clv": mean >= g["min_clv"] and tval >= g["min_t"], "roi": n > 0 and profit / n >= g["min_roi"]}
+    return {"bets": n, "won": sum(v["won"] for v in vb), "profit": profit, "roi": round(profit / n, 4) if n else None,
+            "avg_odds": round(sum(v["odds"] for v in vb) / n, 2) if n else None,
+            "clv": round(mean, 4), "clv_t": round(tval, 2), "clv_n": len(c), "days": ndays, "since": first,
+            "gate": g, "checks": checks, "ready": all(checks.values())}
+
+
 def lessons():
     """Every finished match on every saved day: how often right, and why picks went right or wrong."""
     ms = []
@@ -625,6 +661,7 @@ def lessons():
     out["value"] = {"bets": len(vb), "won": sum(v["won"] for v in vb),
                     "profit": round(sum(v["profit"] for v in vb), 2),
                     "avg_odds": round(sum(v["odds"] for v in vb) / len(vb), 2) if vb else None}
+    out["finder"] = finder(ms)
     out["strategy"] = {}
     for tier in ("value", "disagree"):
         sb = [m["strat"] for m in ms if m.get("strat") and m["strat"].get("tier") == tier and "won" in m["strat"]]

@@ -7,7 +7,7 @@ import os, threading, time
 from pathlib import Path
 
 REPO = os.environ.get("DATA_REPO")
-KEEP = ["live_*.json", "data/*.csv", "data/daily_done.txt", "data/bolabet/*", "data/espn/*", "data/lineup_gate.json"]
+KEEP = ["live_*.json", "data/*.csv", "data/daily_done.txt", "data/bolabet/*", "data/espn/*", "data/lineup_gate.json", "data/finder_ready.txt"]
 
 
 def pull(here: Path):

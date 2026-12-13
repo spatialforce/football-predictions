@@ -9,6 +9,10 @@ concurrency:
   group: predictions
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  issues: write
+
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -18,6 +22,7 @@ jobs:
       DATA_REPO: Ecocash/predictions-data
       PAGE_REPO: Ecocash/predictions
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

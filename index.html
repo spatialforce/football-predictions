@@ -126,8 +126,13 @@
     <div id="acc"></div>
     <div class="record" id="accrec"></div>
 
+    <h2>Value finder</h2>
+    <p class="note">Every bet where Bolabet pays 3%+ above fair odds, kept from the moment it first appears. Paper only: no real money until the check below says ready. Closing edge = Bolabet odds against the last DraftKings price before kickoff.</p>
+    <div id="finder"></div>
+    <div class="record" id="finderrec"></div>
+
     <h2>Strategy bets</h2>
-    <p class="note">Value: Bolabet pays 5%+ above fair odds (full stake). Disagree: our pick is not the bookmakers' favourite and Bolabet pays at least fair odds (half stake). Bets lock at kickoff.</p>
+    <p class="note">Value: Bolabet pays 3%+ above fair odds (full stake). Disagree: our pick is not the bookmakers' favourite and Bolabet pays at least fair odds (half stake). Bets lock at kickoff.</p>
     <div class="controls">
       <label>Bank $ <input id="bank" type="number" min="1" step="1" style="width:80px" onchange="saveStrat()"></label>
       <label>Staking <select id="mode" onchange="saveStrat()"><option value="flat">Flat 2% of bank</option><option value="kelly">Quarter Kelly, max 3%</option></select></label>
@@ -293,6 +298,7 @@ function stake(s) {
   return ST.bank * 0.02 * s.size;
 }
 function renderStrat() {
+  renderFinder();
   const bets = M.filter(m => m.strat).sort((a, b) => ko(a).localeCompare(ko(b)));
   $("strat").innerHTML = bets.length ? `<table><tr><th style="width:110px">Result</th><th>Match</th><th>Bet</th><th class="num">Odds</th><th class="num">Stake</th></tr>` +
     bets.map(m => {
@@ -312,6 +318,32 @@ function renderStrat() {
     rec = parts.length ? `All days at flat 2%: ${parts.join(" · ")}` : "";
   }
   $("stratrec").textContent = rec;
+}
+
+// ---------- value finder ----------
+const pct = v => (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1) + "%";
+function renderFinder() {
+  const bets = M.filter(m => m.vb).sort((a, b) => ko(a).localeCompare(ko(b)));
+  $("finder").innerHTML = bets.length ? `<table><tr><th style="width:110px">Result</th><th>Match</th><th>Bet</th><th class="num">Odds</th><th class="num">Closing edge</th></tr>` +
+    bets.map(m => {
+      const v = m.vb, settled = "won" in v;
+      const res = settled ? (v.won ? `<span class="ok">won</span>` : `<span class="bad">lost</span>`)
+                          : m.status === "live" ? `<span style="color:var(--win);font-weight:700">LIVE ${m.clock || ""}</span>` : (t(m.kickoff) || m.uk_time);
+      return `<tr><td>${res}</td><td>${m.home} v ${m.away}<div class="sub">${m.league}</div></td>
+        <td>${BET[v.bet]} · ${betName(m, v.bet)}<div class="sub">seen ${v.seen}, edge ${pct(v.ev)}</div></td>
+        <td class="num">${v.odds}<div class="sub">fair ${(1 / v.prob).toFixed(2)}</div></td>
+        <td class="num">${"clv" in v ? pct(v.clv) : "–"}</td></tr>`;
+    }).join("") + `</table>`
+    : `<div class="empty">No 3%+ bet ${VIEW ? "on this day" : "yet"}. Fair odds appear about 4 hours before kickoff.</div>`;
+  const F = LESSONS && LESSONS.finder;
+  if (!F) { $("finderrec").textContent = ""; return; }
+  const g = F.gate, c = F.checks, mark = ok => ok ? "✓" : "✗";
+  $("finderrec").innerHTML = `All days: ${F.won}/${F.bets} won, ${F.profit >= 0 ? "+" : "−"}${Math.abs(F.profit).toFixed(2)} units` +
+    (F.bets ? ` (${pct(F.roi)} per bet, avg odds ${F.avg_odds})` : "") +
+    ` · closing edge ${pct(F.clv)} (t ${F.clv_t}, ${F.clv_n} bets)<br>` +
+    `<b>${F.ready ? "READY: small real stakes can start" : "Not ready yet"}</b> — ` +
+    `${mark(c.bets)} ${F.bets}/${g.min_bets} bets · ${mark(c.days)} day ${F.days}/${g.min_days} · ` +
+    `${mark(c.clv)} closing edge ${pct(g.min_clv)}+ with t ${g.min_t}+ · ${mark(c.roi)} loss no worse than ${pct(g.min_roi)} per bet`;
 }
 
 // ---------- accumulator ----------
