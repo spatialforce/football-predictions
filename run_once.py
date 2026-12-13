@@ -14,6 +14,9 @@ import bolabet
 HERE = server.HERE
 hfsync.pull(HERE)
 (HERE / "data").mkdir(exist_ok=True)
+if len(list((HERE / "data").glob("*_2122.csv"))) < 15:  # history not uploaded yet: do nothing rather than train on scraps
+    print("history not found in", os.environ.get("DATA_REPO"), "- skipping this run")
+    sys.exit(0)
 
 day = server.football_day()
 marker = HERE / "data" / "daily_done.txt"
