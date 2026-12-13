@@ -17,6 +17,73 @@ D = Path(__file__).parent / "data"
 N = 6  # form window
 
 
+def own_results():
+    """Matches settled on the live page that football-data.co.uk has not published yet.
+
+    Score from the page, shots on target from the stored ESPN match record, odds from the
+    bookmakers' margin-free probabilities. football-data's own row replaces these once it appears.
+    """
+    import json
+    sot = {}
+    for f in (D / "espn").glob("*.jsonl"):
+        for line in f.open(encoding="utf-8"):
+            try:
+                r = json.loads(line)
+                ts = {s["ha"]: s.get("ts", {}).get("shotsOnTarget") for s in r["sides"]}
+                sot[r["id"]] = (ts.get("home"), ts.get("away"))
+            except Exception:
+                pass
+    rows = []
+    for f in D.parent.glob("live_*.json"):
+        try:
+            st = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        d = pd.to_datetime(st.get("date"), dayfirst=True)
+        season = f"{(d.year % 100 if d.month >= 7 else d.year % 100 - 1):02d}{(d.year % 100 + (1 if d.month >= 7 else 0)):02d}"
+        for m in st.get("matches", []):
+            if m.get("status") != "finished" or not m.get("score") or not m.get("book"):
+                continue
+            hs, as_ = sot.get(str(m.get("event")), (None, None))
+            rows.append({"Div": m["div"], "season": season, "Date": d, "HomeTeam": m["home"], "AwayTeam": m["away"],
+                         "FTHG": m["score"][0], "FTAG": m["score"][1], "HST": hs, "AST": as_,
+                         "AvgH": 1 / m["book"][0], "AvgD": 1 / m["book"][1], "AvgA": 1 / m["book"][2], "own": True})
+    return pd.DataFrame(rows)
+
+
+def espn_gap(df):
+    """ESPN results newer than football-data's last date for each league (no odds: they update form and
+    strength, and are left out of the model fit, which needs bookmaker odds)."""
+    import json
+    from names import ESPN_DIV, sim
+    rows = []
+    for f in (D / "espn").glob("*.jsonl"):
+        div = ESPN_DIV.get(f.stem)
+        cur = df[df.Div == div]
+        if div is None or cur.empty:
+            continue
+        last = cur.Date.max()
+        teams = set(cur[cur.Date > last - pd.Timedelta(days=200)].HomeTeam)
+        best = lambda n: max(((sim(n, t), t) for t in teams), default=(0, None))
+        for line in f.open(encoding="utf-8"):
+            try:
+                r = json.loads(line)
+                d = pd.Timestamp(r["date"][:10])
+                if d <= last:
+                    continue
+                sd = {x["ha"]: x for x in r["sides"]}
+                (sh, h), (sa, a) = best(sd["home"]["name"]), best(sd["away"]["name"])
+                if sh < 0.6 or sa < 0.6 or h == a:
+                    continue
+                rows.append({"Div": div, "season": cur.season.iloc[-1], "Date": d, "HomeTeam": h, "AwayTeam": a,
+                             "FTHG": sd["home"]["score"], "FTAG": sd["away"]["score"],
+                             "HST": sd["home"].get("ts", {}).get("shotsOnTarget"), "AST": sd["away"].get("ts", {}).get("shotsOnTarget"),
+                             "own": True})
+            except Exception:
+                pass
+    return pd.DataFrame(rows)
+
+
 def load():
     fr = []
     for f in sorted(D.glob("*_*.csv")):
@@ -31,6 +98,19 @@ def load():
     df = pd.concat(fr, ignore_index=True)
     df = df.dropna(subset=["HomeTeam", "AwayTeam", "FTHG", "FTAG"])
     df["Date"] = pd.to_datetime(df["Date"], dayfirst=True, errors="coerce")
+    # learn from yesterday straight away: add results settled on the page that football-data has not published yet
+    own = own_results()
+    if len(own):
+        have = set(zip(df.Div, df.HomeTeam, df.AwayTeam, df.Date.dt.date))
+        own = own[[(r.Div, r.HomeTeam, r.AwayTeam, r.Date.date()) not in have for r in own.itertuples()]]
+        df = pd.concat([df, own], ignore_index=True)
+        print(len(own), "results added from the live page (not yet on football-data)")
+    gap = espn_gap(df[df.get("own") != True]) if "own" in df else espn_gap(df)
+    if len(gap):
+        have = set(zip(df.Div, df.HomeTeam, df.AwayTeam, df.Date.dt.date))
+        gap = gap[[(r.Div, r.HomeTeam, r.AwayTeam, r.Date.date()) not in have for r in gap.itertuples()]]
+        df = pd.concat([df, gap], ignore_index=True)
+        print(len(gap), "recent results added from ESPN (not yet on football-data)")
     for c in ["HST", "AST"]:
         if c not in df:
             df[c] = np.nan
